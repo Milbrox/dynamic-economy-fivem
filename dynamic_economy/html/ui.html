@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wirtschafts-Chart</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: transparent;
+            overflow: hidden;
+            display: none;
+        }
+
+        .container {
+            display: none;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .container.show {
+            display: block;
+            animation: fadeIn 0.3s ease forwards;
+        }
+
+        @keyframes fadeIn {
+            to { opacity: 1; }
+        }
+
+        /* Crop Selection Menu */
+        .crop-selection {
+            background: rgba(15, 20, 25, 0.95);
+            border: 2px solid rgba(16, 185, 129, 0.3);
+            border-radius: 20px;
+            padding: 30px;
+            min-width: 400px;
+            box-shadow: 0 0 40px rgba(16, 185, 129, 0.2),
+                        0 0 80px rgba(16, 185, 129, 0.1),
+                        inset 0 0 60px rgba(16, 185, 129, 0.05);
+            backdrop-filter: blur(10px);
+        }
+
+        .crop-selection h2 {
+            color: #10b981;
+            text-align: center;
+            margin-bottom: 25px;
+            font-size: 28px;
+            text-shadow: 0 0 20px rgba(16, 185, 129, 0.6);
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { text-shadow: 0 0 20px rgba(16, 185, 129, 0.6); }
+            50% { text-shadow: 0 0 30px rgba(16, 185, 129, 0.9); }
+        }
+
+        .crop-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+        }
+
+        .crop-btn {
+            background: linear-gradient(135deg, rgba(16, 185, 129, 0.1), rgba(5, 150, 105, 0.1));
+            border: 2px solid rgba(16, 185, 129, 0.4);
+            border-radius: 15px;
+            padding: 20px;
+            color: #10b981;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .crop-btn::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 0;
+            height: 0;
+            border-radius: 50%;
+            background: rgba(16, 185, 129, 0.2);
+            transform: translate(-50%, -50%);
+            transition: width 0.6s, height 0.6s;
+        }
+
+        .crop-btn:hover {
+            background: linear-gradient(135deg, rgba(16, 185, 129, 0.2), rgba(5, 150, 105, 0.2));
+            border-color: rgba(16, 185, 129, 0.8);
+            box-shadow: 0 0 25px rgba(16, 185, 129, 0.4),
+                        inset 0 0 20px rgba(16, 185, 129, 0.1);
+            transform: translateY(-3px);
+        }
+
+        .crop-btn:hover::before {
+            width: 300px;
+            height: 300px;
+        }
+
+        .crop-btn:active {
+            transform: translateY(-1px);
+        }
+
+        /* Chart View */
+        .chart-view {
+            background: rgba(15, 20, 25, 0.95);
+            border: 2px solid rgba(16, 185, 129, 0.3);
+            border-radius: 20px;
+            padding: 30px;
+            width: 800px;
+            box-shadow: 0 0 40px rgba(16, 185, 129, 0.2),
+                        0 0 80px rgba(16, 185, 129, 0.1),
+                        inset 0 0 60px rgba(16, 185, 129, 0.05);
+            backdrop-filter: blur(10px);
+        }
+
+        .chart-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 25px;
+        }
+
+        .chart-title {
+            color: #10b981;
+            font-size: 26px;
+            font-weight: 700;
+            text-shadow: 0 0 20px rgba(16, 185, 129, 0.6);
+        }
+
+        .back-btn {
+            background: linear-gradient(135deg, rgba(16, 185, 129, 0.2), rgba(5, 150, 105, 0.2));
+            border: 2px solid rgba(16, 185, 129, 0.4);
+            border-radius: 10px;
+            padding: 10px 20px;
+            color: #10b981;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .back-btn:hover {
+            background: linear-gradient(135deg, rgba(16, 185, 129, 0.3), rgba(5, 150, 105, 0.3));
+            box-shadow: 0 0 20px rgba(16, 185, 129, 0.4);
+        }
+
+        .chart-container {
+            position: relative;
+            height: 350px;
+            background: rgba(10, 15, 20, 0.6);
+            border: 2px solid rgba(16, 185, 129, 0.2);
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 20px;
+            overflow: hidden;
+        }
+
+        .chart-container::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: radial-gradient(circle at center, rgba(16, 185, 129, 0.1), transparent);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .chart-wrapper {
+            position: relative;
+            height: 100%;
+            z-index: 1;
+        }
+
+        .info-panel {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+        }
+
+        .info-box {
+            background: linear-gradient(135deg, rgba(16, 185, 129, 0.1), rgba(5, 150, 105, 0.05));
+            border: 2px solid rgba(16, 185, 129, 0.3);
+            border-radius: 12px;
+            padding: 20px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .info-box::after {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: linear-gradient(45deg, transparent, rgba(16, 185, 129, 0.1), transparent);
+            animation: shine 3s infinite;
+        }
+
+        @keyframes shine {
+            0% { transform: translateX(-100%) translateY(-100%) rotate(45deg); }
+            100% { transform: translateX(100%) translateY(100%) rotate(45deg); }
+        }
+
+        .info-label {
+            color: rgba(16, 185, 129, 0.7);
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+            margin-bottom: 8px;
+            letter-spacing: 1px;
+        }
+
+        .info-value {
+            color: #10b981;
+            font-size: 24px;
+            font-weight: 700;
+            text-shadow: 0 0 15px rgba(16, 185, 129, 0.5);
+        }
+
+        .prediction {
+            animation: glow 2s ease-in-out infinite;
+        }
+
+        @keyframes glow {
+            0%, 100% { 
+                text-shadow: 0 0 15px rgba(16, 185, 129, 0.5);
+            }
+            50% { 
+                text-shadow: 0 0 25px rgba(16, 185, 129, 0.8), 0 0 35px rgba(16, 185, 129, 0.4);
+            }
+        }
+
+        .trend {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 14px;
+            margin-top: 5px;
+        }
+
+        .trend.up { 
+            color: #10b981;
+            text-shadow: 0 0 10px rgba(16, 185, 129, 0.5);
+        }
+        .trend.down { 
+            color: #ef4444;
+            text-shadow: 0 0 10px rgba(239, 68, 68, 0.5);
+        }
+
+        .change-percent {
+            font-size: 18px;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+    <div id="cropSelection" class="container">
+        <div class="crop-selection">
+            <h2 id="cropsTitle">📊 Wirtschafts-Chart</h2>
+            <div class="crop-grid" id="cropGrid">
+                
+            </div>
+        </div>
+    </div>
+
+    <div id="chartView" class="container">
+        <div class="chart-view">
+            <div class="chart-header">
+                <div class="chart-title" id="chartTitle">Kokain</div>
+                <button class="back-btn" id="backBtn" onclick="showCropSelection()">← Zurück</button>
+            </div>
+            <div class="chart-container">
+                <div class="chart-wrapper">
+                    <canvas id="priceChart"></canvas>
+                </div>
+            </div>
+            <div class="info-panel">
+                <div class="info-box">
+                    <div class="info-label" id="curPriText">Aktueller Preis</div>
+                    <div class="info-value" id="currentPrice">$0</div>
+                    <div class="trend" id="currentTrend">
+                        <span class="change-percent">+0%</span>
+                    </div>
+                </div>
+                <div class="info-box">
+                    <div class="info-label" id="nexPre">Nächste Schätzung</div>
+                    <div class="info-value prediction" id="nextPrediction">$0</div>
+                    <div class="trend" id="predictionTrend">
+                        <span class="change-percent">+0%</span>
+                    </div>
+                </div>
+                <div class="info-box">
+                    <div class="info-label" id="24HHT">24h Hoch/Tief</div>
+                    <div class="info-value" id="highLow" style="font-size: 16px;">
+                        <div style="color: #10b981;">↑ $0</div>
+                        <div style="color: #ef4444;">↓ $0</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        window.addEventListener('message', function(event) {
+            const data = event.data;
+            
+            if (data.action === 'openUI') {
+                loadLanguage(data.language);
+                openUI(data.crops);
+            } else if (data.action === 'closeUI') {
+                closeUI();
+            } else if (data.action === 'updateChart') {
+                updateChart(data.cropName, data.history, data.timestamps, data.currentPrice, data.prediction);
+            }
+        });
+
+        document.addEventListener('keydown', function(event) {
+            if (event.key === 'Escape') {
+                closeUI();
+            }
+        });
+
+        const defaultCrops = [];
+
+        let currentCrop = null;
+        let chart = null;
+
+        function loadLanguage(lang) {
+            document.getElementById("curPriText").innerHTML = lang["CurrentPrice"];
+            document.getElementById("backBtn").innerHTML = lang["Back"];
+            document.getElementById("nexPre").innerHTML = lang["NextPrediction"];
+            document.getElementById("curPriText").innerHTML = lang["CurrentPrice"];
+            document.getElementById("24HHT").innerHTML = lang["24HoursHighLow"];
+            document.getElementById("cropsTitle").innerHTML = lang["CropSelectionTitle"];
+        }
+
+
+        function openUI(crops = defaultCrops) {
+            document.body.style.display = "block";
+            const cropGrid = document.getElementById('cropGrid');
+            cropGrid.innerHTML = '';
+            
+            crops.forEach(crop => {
+                const btn = document.createElement('button');
+                btn.className = 'crop-btn';
+                btn.innerHTML = `${crop.icon} ${crop.name}`;
+                btn.onclick = () => selectCrop(crop.name);
+                cropGrid.appendChild(btn);
+            });
+            
+            document.getElementById('cropSelection').classList.add('show');
+            document.body.style.display = 'block';
+            
+            fetch(`https://${GetParentResourceName()}/uiOpened`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({})
+            }).catch(() => {});
+        }
+
+        function closeUI() {
+            document.getElementById('cropSelection').classList.remove('show');
+            document.getElementById('chartView').classList.remove('show');
+            document.body.style.display = 'none';
+            
+            fetch(`https://${GetParentResourceName()}/closeUI`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({})
+            }).catch(() => {});
+        }
+
+        function selectCrop(cropName) {
+            currentCrop = cropName;
+            document.getElementById('cropSelection').classList.remove('show');
+
+            fetch(`https://${GetParentResourceName()}/requestCropData`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ crop: cropName })
+            }).catch(() => {console.log("error")});
+        }
+
+        function showCropSelection() {
+            document.getElementById('chartView').classList.remove('show');
+            setTimeout(() => {
+                document.getElementById('cropSelection').classList.add('show');
+            }, 300);
+        }
+
+        function updateChart(cropName, history, timestamps, currentPrice, prediction) {
+            document.getElementById('chartTitle').textContent = cropName;
+            document.getElementById('currentPrice').textContent = `$${currentPrice.toLocaleString()}`;
+            document.getElementById('nextPrediction').textContent = `$${prediction.toLocaleString()}`;
+            
+            const previousPrice = history[history.length - 2] || currentPrice;
+            const changePercent = ((currentPrice - previousPrice) / previousPrice * 100).toFixed(2);
+            const trendElement = document.getElementById('currentTrend');
+            
+            if (changePercent >= 0) {
+                trendElement.className = 'trend up';
+                trendElement.innerHTML = `<span class="change-percent">↑ +${changePercent}%</span>`;
+            } else {
+                trendElement.className = 'trend down';
+                trendElement.innerHTML = `<span class="change-percent">↓ ${changePercent}%</span>`;
+            }
+            
+            const predictionChange = ((prediction - currentPrice) / currentPrice * 100).toFixed(2);
+            const predictionTrendElement = document.getElementById('predictionTrend');
+            
+            if (predictionChange >= 0) {
+                predictionTrendElement.className = 'trend up';
+                predictionTrendElement.innerHTML = `<span class="change-percent">↑ +${predictionChange}%</span>`;
+            } else {
+                predictionTrendElement.className = 'trend down';
+                predictionTrendElement.innerHTML = `<span class="change-percent">↓ ${predictionChange}%</span>`;
+            }
+            
+            const high = Math.max(...history);
+            const low = Math.min(...history);
+            document.getElementById('highLow').innerHTML = `
+                <div style="color: #10b981; text-shadow: 0 0 10px rgba(16, 185, 129, 0.5);">↑ $${high.toLocaleString()}</div>
+                <div style="color: #ef4444; text-shadow: 0 0 10px rgba(239, 68, 68, 0.5);">↓ $${low.toLocaleString()}</div>
+            `;
+            
+            drawChart(history, timestamps, prediction);
+            document.getElementById('chartView').classList.add('show');
+        }
+
+        function drawChart(data, timestamps, prediction) {
+            const ctx = document.getElementById('priceChart').getContext('2d');
+            
+            if (chart) {
+                chart.destroy();
+            }
+            
+            const labels = timestamps || data.map((_, i) => {
+                const date = new Date();
+                date.setHours(date.getHours() - (data.length - i));
+                return date.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+            });
+            
+            const chartData = [...data];
+            const chartLabels = [...labels];
+            
+            if (prediction) {
+                chartData.push(prediction);
+                const futureDate = new Date();
+                futureDate.setHours(futureDate.getHours() + 1);
+                chartLabels.push(futureDate.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }));
+            }
+            
+            chart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: chartLabels,
+                    datasets: [{
+                        label: 'Preis',
+                        data: chartData,
+                        borderColor: '#10b981',
+                        backgroundColor: (context) => {
+                            const ctx = context.chart.ctx;
+                            const gradient = ctx.createLinearGradient(0, 0, 0, 350);
+                            gradient.addColorStop(0, 'rgba(16, 185, 129, 0.4)');
+                            gradient.addColorStop(1, 'rgba(16, 185, 129, 0)');
+                            return gradient;
+                        },
+                        borderWidth: 3,
+                        pointRadius: 6,
+                        pointHoverRadius: 8,
+                        pointBackgroundColor: '#10b981',
+                        pointBorderColor: '#0f1419',
+                        pointBorderWidth: 2,
+                        pointHoverBackgroundColor: '#10b981',
+                        pointHoverBorderColor: '#fff',
+                        pointHoverBorderWidth: 3,
+                        fill: true,
+                        tension: 0.4,
+                        segment: {
+                            borderDash: (ctx) => {
+                                return ctx.p1DataIndex === data.length ? [5, 5] : [];
+                            }
+                        }
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: {
+                        mode: 'index',
+                        intersect: false,
+                    },
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            backgroundColor: 'rgba(15, 20, 25, 0.95)',
+                            titleColor: '#10b981',
+                            bodyColor: '#fff',
+                            borderColor: 'rgba(16, 185, 129, 0.5)',
+                            borderWidth: 2,
+                            padding: 12,
+                            displayColors: false,
+                            callbacks: {
+                                title: (context) => {
+                                    return context[0].label;
+                                },
+                                label: (context) => {
+                                    const isPrediction = context.dataIndex === data.length;
+                                    const prefix = isPrediction ? 'Schätzung: ' : 'Preis: ';
+                                    return prefix + '$' + context.parsed.y.toLocaleString();
+                                },
+                                afterLabel: (context) => {
+                                    const isPrediction = context.dataIndex === data.length;
+                                    if (isPrediction) {
+                                        return '🎲 Gambling-Tipp!';
+                                    }
+                                    
+                                    if (context.dataIndex > 0) {
+                                        const current = context.parsed.y;
+                                        const previous = chartData[context.dataIndex - 1];
+                                        const change = ((current - previous) / previous * 100).toFixed(2);
+                                        const symbol = change >= 0 ? '↑' : '↓';
+                                        return `${symbol} ${Math.abs(change)}%`;
+                                    }
+                                    return '';
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: {
+                                color: 'rgba(16, 185, 129, 0.1)',
+                                borderColor: 'rgba(16, 185, 129, 0.3)'
+                            },
+                            ticks: {
+                                color: 'rgba(16, 185, 129, 0.7)',
+                                font: {
+                                    size: 11,
+                                    weight: '600'
+                                }
+                            }
+                        },
+                        y: {
+                            grid: {
+                                color: 'rgba(16, 185, 129, 0.1)',
+                                borderColor: 'rgba(16, 185, 129, 0.3)'
+                            },
+                            ticks: {
+                                color: 'rgba(16, 185, 129, 0.7)',
+                                font: {
+                                    size: 11,
+                                    weight: '600'
+                                },
+                                callback: (value) => '$' + value.toLocaleString()
+                            }
+                        }
+                    }
+                }
+            });
+            
+            ctx.shadowBlur = 20;
+            ctx.shadowColor = 'rgba(16, 185, 129, 0.8)';
+        } 
+    </script>
+</body>
+</html>
